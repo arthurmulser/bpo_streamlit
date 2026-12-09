@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
-"""Teste simples de comunicação com a API do PontoTel.
+#20261208 - teste de comunicação com a api do pontotel;
+"""teste simples de comunicação com a api do pontotel;
 
-Fluxo:
-  1. Autentica em https://api.pontotel.com.br/pontotel/api/v4/login/
-  2. Usa o token para buscar 1 colaborador em /pontotel/api/v4/empregados
+fluxo:
+  1. autentica em https://api.pontotel.com.br/pontotel/api/v4/login/
+  2. usa o token para buscar 1 colaborador em /pontotel/api/v4/empregados
 
-Uso:
-  python3 scripts/test_pontotel_api.py
+uso:
+  python3 lib/dolp/pontotel_test.py
 
-As credenciais são lidas do arquivo .env na raiz do projeto
+as credenciais são lidas do arquivo .env na raiz do projeto
 (USERNAME_API_PONTOTEL e PASSWORD_API_PONTOTEL).
-Opcionalmente, PONTOTEL_CPF_CLIENTE (quando a conta tem mais de um cliente/CNPJ).
+opcionalmente, PONTOTEL_CPF_CLIENTE (quando a conta tem mais de um cliente/cnpj).
 """
 
 import base64
@@ -20,25 +21,19 @@ import sys
 from pathlib import Path
 
 import requests
+from dotenv import load_dotenv
 
-AUTH_URL = "https://api.pontotel.com.br/pontotel/api/v4/login/"
-EMPREGADOS_URL = "https://gestao.pontotel.com.br/pontotel/api/v4/empregados"
-TIMEOUT = 30
-
-
-def carregar_env(caminho: Path) -> None:
-    if not caminho.exists():
-        return
-    for linha in caminho.read_text(encoding="utf-8").splitlines():
-        linha = linha.strip()
-        if not linha or linha.startswith("#") or "=" not in linha:
-            continue
-        chave, valor = linha.split("=", 1)
-        valor = valor.strip().strip('"').strip("'")
-        os.environ.setdefault(chave.strip(), valor)
+kRAIZ_PROJETO = Path(__file__).resolve().parents[2]
+kAUTH_URL = "https://api.pontotel.com.br/pontotel/api/v4/login/"
+kEMPREGADOS_URL = "https://gestao.pontotel.com.br/pontotel/api/v4/empregados"
+kTIMEOUT = 30
 
 
-def info_token(token: str) -> str:
+def carregarEnv() -> None:
+    load_dotenv(kRAIZ_PROJETO / ".env")  # carrega o .env da raiz do projeto;
+
+
+def infoToken(token: str) -> str:
     try:
         payload = token.split(".")[1]
         payload += "=" * (-len(payload) % 4)
@@ -50,8 +45,7 @@ def info_token(token: str) -> str:
 
 
 def main() -> int:
-    raiz = Path(__file__).resolve().parent.parent
-    carregar_env(raiz / ".env")
+    carregarEnv()
 
     email = os.environ.get("USERNAME_API_PONTOTEL")
     senha = os.environ.get("PASSWORD_API_PONTOTEL")
@@ -65,13 +59,13 @@ def main() -> int:
     if cpf:
         corpo_login["cpf_cliente"] = cpf
 
-    # 1) Autenticação
+    # 1) autenticação;
     print(f"[1/2] Autenticando como {email} ...")
     try:
         resp = requests.post(
-            AUTH_URL,
+            kAUTH_URL,
             json=corpo_login,
-            timeout=TIMEOUT,
+            timeout=kTIMEOUT,
         )
     except requests.RequestException as erro:
         print(f"[ERRO] Falha de conexão na autenticação: {erro}")
@@ -88,19 +82,19 @@ def main() -> int:
         print(f"[ERRO] Resposta sem token. Corpo: {dados}")
         return 1
 
-    print(f"      Autenticação OK, token recebido ({info_token(token)}).")
+    print(f"      Autenticação OK, token recebido ({infoToken(token)}).")
 
-    # 2) Requisição autenticada simples
+    # 2) requisição autenticada simples;
     print("[2/2] Buscando 1 colaborador em /empregados ...")
     try:
         resp = requests.get(
-            EMPREGADOS_URL,
+            kEMPREGADOS_URL,
             headers={
                 "Authorization": f"Bearer {token}",
                 "User-Agent": "Mozilla/5.0",
             },
             params={"pagina": 0, "por-pagina": 1, "detalhar": True},
-            timeout=TIMEOUT,
+            timeout=kTIMEOUT,
         )
     except requests.RequestException as erro:
         print(f"[ERRO] Falha de conexão na consulta: {erro}")
